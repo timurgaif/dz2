@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Фото</string>
+    <string name="error">Ошибка загрузки</string>
+    <string name="retry">Повторить</string>
+    <string name="empty">Нет изображений</string>
+    <string name="photo_number">Изображение № %1$d</string>
+    <string name="notification_title">Изображение</string>
+    <string name="base_url" translatable="false">https://wallhaven.cc/api/v1/</string>
+</resources>
