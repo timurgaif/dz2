@@ -6,4 +6,5 @@
     <string name="photo_number">Изображение № %1$d</string>
     <string name="notification_title">Изображение</string>
     <string name="base_url" translatable="false">https://wallhaven.cc/api/v1/</string>
+    <string name="restore">Вернуть</string>
 </resources>

@@ -12,7 +12,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -114,6 +114,7 @@ class PhotoViewModel(app: Application) : AndroidViewModel(app) {
     var loading by mutableStateOf(true)
     var error by mutableStateOf(false)
     var end by mutableStateOf(false)
+    var removed by mutableStateOf<List<Photo>>(emptyList())
     private var page = 1
 
     init {
@@ -140,7 +141,7 @@ class PhotoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun load() {
-        if (loading || end) return
+        if (loading || end || page > 1) return
         loading = true
         error = false
         viewModelScope.launch {
@@ -168,54 +169,71 @@ class PhotoViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-}
 
+    fun remove(photo: Photo){
+        photos -= photo
+        removed += photo
+    }
+
+    fun restore(){
+        val photo = removed.lastOrNull() ?: return
+        removed = removed.dropLast(1)
+        photos += photo
+    }
+}
 @Composable
 fun PhotoScreen(model: PhotoViewModel, onClick: (Int) -> Unit) {
     val spacing = dimensionResource(R.dimen.spacing)
     val loadingHeight = dimensionResource(R.dimen.loading_height)
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colorResource(R.color.white))
-            .systemBarsPadding(),
-        contentAlignment = Alignment.Center
+            .systemBarsPadding()
     ) {
-        if (model.photos.isEmpty()) {
-            when {
-                model.loading -> Loading()
-                model.error -> ErrorScreen { model.load() }
-                else -> Text(
-                    stringResource(R.string.empty),
-                    color = colorResource(R.color.black)
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(spacing),
-                verticalArrangement = Arrangement.spacedBy(spacing)
-            ) {
-                itemsIndexed(model.photos, key = { _, photo -> photo.id }) { index, photo ->
-                    PhotoCard(photo, index + 1) {
-                        onClick(index + 1)
-                    }
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            if (model.photos.isEmpty()) {
+                when {
+                    model.loading -> Loading()
+                    model.error -> ErrorScreen { model.load() }
+                    else -> Text(
+                        stringResource(R.string.empty),
+                        color = colorResource(R.color.black)
+                    )
                 }
-                if (!model.end) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = loadingHeight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (model.error) {
-                                ErrorScreen { model.load() }
-                            } else {
-                                Loading()
-                                LaunchedEffect(model.loading, model.photos.size) {
-                                    if (!model.loading) {
-                                        model.load()
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(spacing),
+                    verticalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    itemsIndexed(model.photos, key = { _, photo -> photo.id }) { index, photo ->
+                        PhotoCard(
+                            photo,
+                            index + 1,
+                            { onClick(index + 1) },
+                            { model.remove(photo) }
+                        )
+                    }
+                    if (!model.end) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = loadingHeight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (model.error) {
+                                    ErrorScreen { model.load() }
+                                } else {
+                                    Loading()
+                                    LaunchedEffect(model.loading, model.photos.size) {
+                                        if (!model.loading) {
+                                            model.load()
+                                        }
                                     }
                                 }
                             }
@@ -224,11 +242,17 @@ fun PhotoScreen(model: PhotoViewModel, onClick: (Int) -> Unit) {
                 }
             }
         }
+        Button(
+            onClick = { model.restore() },
+            modifier = Modifier.fillMaxWidth().padding(spacing)
+        ) {
+            Text(stringResource(R.string.restore))
+        }
     }
 }
 
 @Composable
-fun PhotoCard(photo: Photo, number: Int, onClick: () -> Unit) {
+fun PhotoCard(photo: Photo, number: Int, onClick: () -> Unit, onLongClick: () -> Unit) {
     val spacing = dimensionResource(R.dimen.spacing)
     val loadingHeight = dimensionResource(R.dimen.loading_height)
     val ratio = photo.dimension_x.toFloat() / photo.dimension_y
@@ -266,7 +290,7 @@ fun PhotoCard(photo: Photo, number: Int, onClick: () -> Unit) {
                 },
                 success = {
                     SubcomposeAsyncImageContent(
-                        modifier = Modifier.clickable { onClick() }
+                        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
                     )
                 }
             )
